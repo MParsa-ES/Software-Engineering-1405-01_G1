@@ -66,7 +66,11 @@ services:
     teams:
       - code: S3
         name: REST In Peace
-        members: []
+        members:
+          - MParsa-ES
+          - MHadiab
+          - Abolfazl-Tajik
+          - aminagah7
         port: 9103
         stack: django
 
