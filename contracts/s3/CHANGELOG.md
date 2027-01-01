@@ -1,5 +1,13 @@
 # S3 contract changelog
 
+## 0.2.0
+
+- `listSessions`: new `category` filter; time and place of nature events (S4:N-03)
+- Review permit: new `place_id` claim; verification with `listReviewPermitKeys` (S5B:N-02)
+- `getOrganizer`, `listOrganizerSessions`: approval status, programs and sessions (S5B:N-08)
+- Webhooks `sessionCancelled` and `sessionRescheduled` (S5B:N-08)
+- Replaced the sample permit token with a placeholder (review finding)
+
 ## 0.1.0
 
 First draft.
