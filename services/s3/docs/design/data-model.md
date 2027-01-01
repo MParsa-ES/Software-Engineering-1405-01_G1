@@ -633,7 +633,7 @@ ALTER TABLE s3_review_permit
 | فیلد پاسخ | منبع |
 | --- | --- |
 | `session_id`, `starts_at`, `ends_at`, `place_id`, `status`, `capacity` | ستون‌های `s3_session` |
-| `title`, `description`, `kind`, `category` | `s3_event` |
+| `title`, `category` | `s3_event` |
 | `remaining_capacity` | `capacity` منهای تعداد `pending_hold` و `confirmed` در `s3_registration` |
 | `event_id`, `version` در رخدادها | `s3_outbox_event.id` و `entity_version` |
 | `program_id` | `s3_event.id` |
