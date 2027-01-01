@@ -130,7 +130,7 @@ erDiagram
         varchar audience
         timestamptz issued_at
         timestamptz expires_at
-        text signature
+        text token
     }
     s3_phenomenon {
         bigint id PK
@@ -401,7 +401,9 @@ erDiagram
 
 ### s3_review_permit
 
-مجوز نظر امضاشده؛ حداکثر یکی برای هر ثبت‌نام. کاربر و جلسه از ثبت‌نام خوانده می‌شوند.
+مجوز نظر امضاشده؛ حداکثر یکی برای هر ثبت‌نام. ردیف در اولین فراخوانی `getMyReviewPermit` برای ثبت‌نام `attended` ساخته می‌شود و `audience` در همان فراخوانی ثابت می‌شود.
+
+**درخواست تکراری:** متن کامل JWT که بار اول امضا شده در `token` ذخیره می‌شود و بدون امضای دوباره برگردانده می‌شود. پس `kid` در header و همه‌ی claimها همان قبلی می‌مانند، حتی پس از تعویض کلید. دو درخواست اول هم‌زمان با `UNIQUE (registration_id)` و `INSERT … ON CONFLICT DO NOTHING` و سپس خواندن ردیف، یک مجوز می‌گیرند. `audience` دیگر پاسخ 409 و مجوز منقضی پاسخ 410 دارد. هنگام ناشناس‌سازی، ردیف مجوز حذف می‌شود چون `token` شناسه‌ی کاربر را دارد.
 
 | ستون | نوع | قید | توضیح |
 | --- | --- | --- | --- |
@@ -410,14 +412,14 @@ erDiagram
 | `audience` | VARCHAR(3) | NOT NULL: s5a, s5b | سرویس گیرنده‌ی مجوز |
 | `issued_at` | TIMESTAMPTZ | NOT NULL | صدور |
 | `expires_at` | TIMESTAMPTZ | NOT NULL، صدور + 60 روز | انقضا |
-| `signature` | TEXT | NOT NULL | امضای مجوز |
+| `token` | TEXT | NOT NULL | JWT کامل امضاشده (Ed25519) همراه `kid` |
 
 داده نمونه:
 
-| id | registration_id | audience | issued_at | expires_at | signature |
+| id | registration_id | audience | issued_at | expires_at | token |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 900 | s5a | 2027-05-01T13:00+03:30 | 2027-06-30T13:00+03:30 | MEUCIQD... |
-| 2 | 901 | s5a | 2027-05-01T13:00+03:30 | 2027-06-30T13:00+03:30 | MEQCIF8... |
+| 1 | 900 | s5a | 2027-05-01T13:00+03:30 | 2027-06-30T13:00+03:30 | <signed-review-permit> |
+| 2 | 901 | s5a | 2027-05-01T13:00+03:30 | 2027-06-30T13:00+03:30 | <signed-review-permit> |
 
 ### s3_phenomenon
 
@@ -633,11 +635,6 @@ ALTER TABLE s3_review_permit
 | `session_id`, `starts_at`, `ends_at`, `place_id`, `status`, `capacity` | ستون‌های `s3_session` |
 | `title`, `description`, `kind`, `category` | `s3_event` |
 | `remaining_capacity` | `capacity` منهای تعداد `pending_hold` و `confirmed` در `s3_registration` |
-| `participation_condition` | `s3_session.min_completed_trails` |
-| `coordinates` (لایه S1) | از C1 با `place_id` |
-| `date_window`, `date_status` | `s3_phenomenon_season` |
-| `report_count` | شمارش `s3_observation_report` |
-| `review_permit` | `s3_review_permit` همراه `user_id` و `session_id` از `s3_registration` |
 | `event_id`, `version` در رخدادها | `s3_outbox_event.id` و `entity_version` |
 | `program_id` | `s3_event.id` |
 | `organizer_id` | `s3_event.organizer_user_id` |
@@ -646,3 +643,13 @@ ALTER TABLE s3_review_permit
 | مجوز: `place_id` | `s3_session.place_id` |
 | رخداد: `changed_at`, `previous`, `current`, `reason` | `s3_outbox_event` (`created_at`, `payload`) |
 | رخداد: `change_type`, `session_id` | `s3_outbox_event` (`event_type`, `entity_id`) |
+| `permit`, `expires_at` (پاسخ مجوز) | `s3_review_permit.token` و `expires_at` |
+| مجوز: `sub`, `session_id` | `s3_registration` (`user_id`, `session_id`) |
+| مجوز: `program_id`, `organizer_id` | `s3_event` (`id`, `organizer_user_id`) از راه `s3_session.event_id` |
+| مجوز: `iss` | مقدار ثابت `s3` |
+| `keys[].kty`, `keys[].crv` | تنظیمات سرویس: مقادیر ثابت `OKP` و `Ed25519` |
+| `keys[].alg`, `keys[].use` | تنظیمات سرویس: مقادیر ثابت `EdDSA` و `sig` |
+| `keys[].kid` | تنظیمات سرویس: شناسه‌ی هر کلید امضا |
+| `keys[].x` | تنظیمات سرویس: کلید عمومی همان `kid` (base64url) |
+
+کلیدها در پایگاه داده ذخیره نمی‌شوند. کلید خصوصی در secretهای سرویس است و در مخزن قرار نمی‌گیرد. کلید عمومی تعویض‌شده دست‌کم ۶۰ روز در فهرست `GET /review-permit-keys` می‌ماند.
